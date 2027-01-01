@@ -10,6 +10,6 @@ oscillation with no separate QRS complexes, so there is no R-peak to find. Only 
 these annotations: 472 of them, according to the
 [MIT-BIH directory](https://physionet.org/files/mitdb/1.0.0/mitdbdir/tables.htm).
 
-**Consequence to handle in the evaluation.** The signal still contains the flutter. Detections made
-there have no reference beat to match, so they count as false positives in record 207 unless the
-flutter periods (marked `[` to `]`) are left out. That choice belongs to the evaluation protocol.
+**Consequence.** The signal still contains the flutter. Detections made there have no reference beat
+to match, so they count as false positives in record 207. They are kept in the score and reported
+([ADR 4](0004-evaluation-protocol.md)).

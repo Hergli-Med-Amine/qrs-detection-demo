@@ -3,7 +3,7 @@
 QRS detection on the MIT-BIH Arrhythmia Database: my own Pan-Tompkins (1985) implementation
 compared with NeuroKit2, both evaluated against the cardiologists' beat annotations.
 
-**Status:** the data loader is done. The detectors and the evaluation are not written yet, so there
+**Status:** the data loader and the evaluation are done. The detectors are not written yet, so there
 are no results to report.
 
 ## How to run
@@ -34,3 +34,17 @@ The first 10 seconds of record 100, with the annotations on the R-peaks (N = nor
 A = atrial premature beat):
 
 ![10 s of record 100 with its annotations](figures/record_100_annotations.png)
+
+## Evaluation protocol
+
+- **Matching:** a detection is a true positive (TP) if it lies within ±150 ms of a reference beat
+  that has no detection yet. Other detections are false positives (FP), and reference beats without
+  a detection are false negatives (FN).
+- **Metrics:** sensitivity = TP / (TP + FN), positive predictive value = TP / (TP + FP), F1, and
+  detection error rate = (FP + FN) / reference beats. Overall values use the summed counts of all
+  records.
+- **Heart rate:** mean absolute error over 10-second windows.
+- **Record 207:** its ventricular flutter has no reference beats but stays in the score, so
+  detections there count as false positives.
+
+The reasons are in [ADR 4](docs/adr/0004-evaluation-protocol.md).

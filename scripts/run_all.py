@@ -66,6 +66,18 @@ def summary_row(rows: pd.DataFrame, detector_name: str, record_set: str) -> str:
     return "| " + " | ".join(cells) + " |"
 
 
+def compare_records(results: pd.DataFrame) -> str:
+    """Count in how many records each detector makes fewer errors."""
+    errors = results.assign(errors=results["fp"] + results["fn"]).pivot(
+        index="record", columns="detector", values="errors"
+    )
+    mine, reference = errors["Pan-Tompkins (mine)"], errors["NeuroKit2"]
+    return (
+        f"Fewer errors (FP + FN) per record: Pan-Tompkins (mine) in {(mine < reference).sum()} "
+        f"records, NeuroKit2 in {(reference < mine).sum()}, equal in {(mine == reference).sum()}."
+    )
+
+
 def write_summary(results: pd.DataFrame) -> str:
     """Return the content of summary.md."""
     lines = [
@@ -80,6 +92,8 @@ def write_summary(results: pd.DataFrame) -> str:
 
     versions = ", ".join(f"{library} {version(library)}" for library in LIBRARIES)
     lines += [
+        "",
+        compare_records(results),
         "",
         f"Non-paced means without records {', '.join(sorted(PACED_RECORDS))}. "
         "Matching window: ±150 ms.",

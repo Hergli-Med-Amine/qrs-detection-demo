@@ -1,12 +1,11 @@
-# qrs-detection-demo
+# QRS detection on the MIT-BIH Arrhythmia Database
 
-QRS detection on the MIT-BIH Arrhythmia Database: my own Pan-Tompkins (1985) implementation
-compared with NeuroKit2, both evaluated against the cardiologists' beat annotations.
-
-**Status:** both detectors run on all 48 records. Results: [`results/summary.md`](results/summary.md)
-(overall) and [`results/metrics.csv`](results/metrics.csv) (per record). Published results to compare
-with: [`docs/reference-results.md`](docs/reference-results.md). Failures:
-[`docs/failure-analysis.md`](docs/failure-analysis.md).
+This project detects heartbeats (QRS complexes) in ECG recordings with two detectors: my own
+implementation of the Pan-Tompkins algorithm (1985) and the NeuroKit2 library. Both are evaluated on
+the same 48 recordings, against the cardiologists' annotations, with the same matching rule. I built
+it as a first hands-on project with ECG signals, for the final-year project subjects AI5 and E9 at
+CRMN Sousse. The goal is a correct method, a correct evaluation and an honest account of the
+failures.
 
 ## How to run
 
@@ -16,54 +15,158 @@ Install [uv](https://docs.astral.sh/uv/), then:
 make all
 ```
 
-This installs the dependencies, downloads the 48 records into `data/`, and regenerates
-`results/` and `figures/`.
-`make lint`, `make typecheck` and `make test` run the checks.
+This installs the dependencies, downloads the 48 records into `data/`, runs both detectors, and
+regenerates `results/`, `figures/` and the results section below. `make lint`, `make typecheck` and
+`make test` run the checks.
 
 ## Data and annotation handling
 
-- **Database:** [MIT-BIH Arrhythmia Database 1.0.0](https://physionet.org/content/mitdb/1.0.0/),
-  48 two-channel ambulatory ECG recordings of about half an hour each, sampled at 360 Hz, with beat
-  annotations reviewed by experts.
+- **Database:** [MIT-BIH Arrhythmia Database 1.0.0](https://physionet.org/content/mitdb/1.0.0/) [2, 3, 5],
+  48 two-channel ambulatory ECG recordings of about half an hour each, sampled at 360 Hz, with
+  expert-reviewed beat annotations. The files come from PhysioNet's AWS copy and are checked against
+  its checksums ([ADR 1](docs/adr/0001-data-source.md)).
 - **Lead:** MLII, found by name. Records 102 and 104 have no MLII, so V5 is used
   ([ADR 2](docs/adr/0002-lead-selection.md)).
-- **Beats:** only annotations that mark a beat are kept. The list is `BEAT_SYMBOLS` in
-  [`data.py`](src/qrs/data.py). Rhythm changes, noise markers and ventricular flutter waves (`!`)
-  are dropped ([ADR 3](docs/adr/0003-beat-annotations.md)).
-- **Source:** PhysioNet's AWS copy, version 1.0.0, with checksums
-  ([ADR 1](docs/adr/0001-data-source.md)).
-
-The first 10 seconds of record 100, with the annotations (N = normal beat, A = atrial premature
-beat) and the result of each detector:
-
-![10 s of record 100](figures/clean.png)
-
-## Evaluation protocol
-
-- **Matching:** a detection is a true positive (TP) if it lies within ±150 ms of a reference beat
-  that has no detection yet. Other detections are false positives (FP), and reference beats without
-  a detection are false negatives (FN).
-- **Metrics:** sensitivity = TP / (TP + FN), positive predictive value = TP / (TP + FP), F1, and
-  detection error rate = (FP + FN) / reference beats. Overall values use the summed counts of all
-  records.
-- **Heart rate:** mean absolute error over 10-second windows.
-- **Record 207:** its ventricular flutter has no reference beats but stays in the score, so
-  detections there count as false positives.
-
-The reasons are in [ADR 4](docs/adr/0004-evaluation-protocol.md).
+- **Beats:** only annotations that mark a beat are kept: `N L R B A a J S V r F e j n E / f Q ?`.
+  The meaning of each symbol is in [`data.py`](src/qrs/data.py). The list is WFDB's own, without `!`
+  (ventricular flutter wave), because flutter has no separate QRS complexes
+  ([ADR 3](docs/adr/0003-beat-annotations.md)).
+- **Paced records:** 102, 104, 107 and 217 contain beats triggered by a pacemaker, which do not look
+  like natural beats. Results are given with and without them.
 
 ## Method
 
-My detector ([`pan_tompkins.py`](src/qrs/pan_tompkins.py)) follows the stages of the 1985 paper:
+My detector ([`pan_tompkins.py`](src/qrs/pan_tompkins.py)) follows the stages of the paper [1]:
 
 1. **Band-pass, 5-15 Hz:** keep the QRS, reduce baseline wander, T-waves and noise.
 2. **Derivative:** measure the slope, which is steep in a QRS.
 3. **Squaring:** make everything positive and emphasise steep slopes.
 4. **Moving average, 150 ms:** turn each QRS into one bump.
 5. **Adaptive thresholds:** accept a peak only if it is high enough in both the integrated and the
-   band-passed signal. The thresholds follow the recent signal and noise peaks.
+   band-passed signal. The thresholds follow the recent signal and noise peaks. They are halved when
+   the rhythm is irregular.
 6. **Search-back:** if no beat is found for 1.66 times the average interval, look again with half the
    threshold.
 7. **T-wave check:** a peak within 360 ms of a beat, with less than half its slope, is a T-wave.
 
-Differences from the paper are in [ADR 6](docs/adr/0006-pan-tompkins-adaptation.md).
+The paper's band-pass coefficients only fit a sampling rate of 200 Hz, so I replaced them with a Butterworth filter
+designed for 360 Hz. It runs forward and backward, which avoids a delay but is not possible in real
+time. All parameters were set from the paper before the first run on the recordings and were not
+changed afterwards. Every difference is listed in
+[ADR 6](docs/adr/0006-pan-tompkins-adaptation.md).
+
+NeuroKit2 [4] runs with its default settings ([ADR 5](docs/adr/0005-neurokit2-defaults.md)).
+
+## Evaluation protocol
+
+- **Matching:** a detection is a true positive (TP) if it lies within ±150 ms of a reference beat
+  that has no detection yet. Other detections are false positives (FP), and reference beats without
+  a detection are false negatives (FN).
+- **Metrics:** sensitivity (Se) = TP / (TP + FN), positive predictive value (PPV) = TP / (TP + FP),
+  F1, and error rate = (FP + FN) / reference beats. Overall values use the summed counts of all
+  records.
+- **Heart rate:** mean absolute error over 10-second windows. A window is compared only if both lists
+  have at least two beats in it.
+- **Record 207:** its ventricular flutter has no reference beats but stays in the score, so
+  detections there count as false positives.
+
+The reasons are in [ADR 4](docs/adr/0004-evaluation-protocol.md), and the rules are tested in
+[`test_evaluate.py`](tests/test_evaluate.py).
+
+## Results
+
+<!-- results: generated by scripts/update_readme.py, do not edit -->
+
+| Detector | Records | Beats | TP | FP | FN | Se | PPV | F1 | Error rate | HR error (bpm) | HR windows compared |
+|---|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| Pan-Tompkins (mine) | All 48 | 109494 | 109337 | 1879 | 157 | 99.86% | 98.31% | 99.08% | 1.86% | 1.15 | 8627 / 8640 |
+| Pan-Tompkins (mine) | 44 non-paced | 100733 | 100588 | 1849 | 145 | 99.86% | 98.19% | 99.02% | 1.98% | 1.21 | 7907 / 7920 |
+| NeuroKit2 | All 48 | 109494 | 108255 | 1898 | 1239 | 98.87% | 98.28% | 98.57% | 2.86% | 1.73 | 8616 / 8640 |
+| NeuroKit2 | 44 non-paced | 100733 | 99507 | 1896 | 1226 | 98.78% | 98.13% | 98.46% | 3.10% | 1.87 | 7896 / 7920 |
+
+Fewer errors (FP + FN) per record: Pan-Tompkins (mine) in 23 records, NeuroKit2 in 19, equal in 6.
+
+Non-paced means without records 102, 104, 107, 217. Matching window: ±150 ms.
+
+Python 3.15.3, numpy 2.6.0, scipy 1.18.1, wfdb 7.2.0, neurokit2 0.3.0.
+
+<!-- end of results -->
+
+Results per record are in [`results/metrics.csv`](results/metrics.csv).
+
+My goal was at least 99% for both Se and PPV on the non-paced records. Se reaches it, **PPV does
+not**. Most of the false positives come from two records, 108 and 207, explained below.
+
+## Comparison with NeuroKit2 and the paper
+
+**With NeuroKit2.** Overall, my detector misses far fewer beats, and the number of false positives is
+similar. The errors are in different places:
+- Mine is clearly better on records 113, 231 (NeuroKit2 adds false beats), 203 and 210 (NeuroKit2
+  misses beats).
+- NeuroKit2 is clearly better on records 108, 105 and 222, where mine adds false beats.
+- On record 207, mine adds false beats during flutter, while NeuroKit2 misses many real beats.
+
+**With the paper.** Pan and Tompkins report 507 false positives and 277 false negatives on the same 48
+recordings. My detector misses fewer beats but adds more false ones. The comparison is only
+indicative: they sampled analog tapes at 200 Hz, do not state their matching window, and do not say
+how they handle the flutter of record 207. The details, and other published results, are in
+[`docs/reference-results.md`](docs/reference-results.md).
+
+## Failure cases
+
+The full analysis, with five figures, is in [`docs/failure-analysis.md`](docs/failure-analysis.md).
+Measurements of the causes are in [`results/failures.md`](results/failures.md).
+
+**Clean signal, record 100.** Both detectors find every beat, except the first one for NeuroKit2,
+which always ignores the first 0.3 s.
+
+![Record 100: clean signal](figures/clean.png)
+
+**P-waves, record 108.** The P-waves are tall, the QRS complexes are small and the thresholds are
+halved, so my detector counts P-waves as beats.
+
+![Record 108: P-waves detected as beats](figures/p_waves.png)
+
+**Ventricular flutter, record 207.** The ECG is one continuous oscillation, so there is no separate
+beat to find and every detection is a false positive.
+
+![Record 207: ventricular flutter](figures/flutter.png)
+
+**Noise, record 105.** The artefacts are as large and as steep as the QRS complexes, so my detector
+adds false beats.
+
+![Record 105: noise and artefact](figures/artefact.png)
+
+The paper's rule that halves the thresholds causes most of the false positives in record 108. Without
+it, the overall PPV and F1 would be higher on this database. I kept it, because removing it after
+seeing these results would be tuning on the test data.
+
+## Limitations and next steps
+
+Limitations:
+- **One database.** Nothing here shows how the detectors perform on other recordings or devices.
+- **One lead.** The second channel is not used, although it could help when the first is noisy.
+- **Offline.** The filter needs future samples, so this is not a real-time detector. A real-time
+  version would need a one-way filter and a new evaluation.
+- **No recognition of flutter or noise.** The detector reports beats even where the signal has none
+  or cannot be read.
+- **Running time and memory use:** not measured.
+
+Next steps, not done here:
+- a signal-quality index, to mark the parts of a recording that cannot be trusted;
+- heart-rate-variability features, computed only on reliable beats;
+- pulse detection in PPG signals, with the same evaluation method;
+- a real-time version on an edge device.
+
+## References
+
+1. Pan J., Tompkins W. J., "A real-time QRS detection algorithm", IEEE Trans. Biomed. Eng.,
+   BME-32(3), 230-236, 1985.
+2. Moody G. B., Mark R. G., "The impact of the MIT-BIH Arrhythmia Database", IEEE Eng. Med. Biol.,
+   20(3), 45-50, 2001. Database: [doi.org/10.13026/C2F305](https://doi.org/10.13026/C2F305).
+3. Goldberger A. L. et al., "PhysioBank, PhysioToolkit, and PhysioNet", Circulation, 101(23),
+   e215-e220, 2000.
+4. Makowski D. et al., "NeuroKit2: A Python toolbox for neurophysiological signal processing",
+   Behavior Research Methods, 53, 1689-1696, 2021.
+5. Pollard T. et al., "PhysioNet as a global platform for biomedical research", Nature Health, 2026,
+   [doi.org/10.1038/s44360-026-00096-z](https://doi.org/10.1038/s44360-026-00096-z).

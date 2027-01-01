@@ -1,9 +1,12 @@
-.PHONY: all install figures lint typecheck test test-unit
+.PHONY: all install results figures lint typecheck test test-unit
 
-all: install figures
+all: install results figures
 
 install:
 	uv sync --locked
+
+results:
+	uv run scripts/run_all.py
 
 figures:
 	uv run scripts/make_figures.py

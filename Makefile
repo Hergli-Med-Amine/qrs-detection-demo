@@ -7,6 +7,7 @@ install:
 
 results:
 	uv run scripts/run_all.py
+	uv run scripts/explain_failures.py
 
 figures:
 	uv run scripts/make_figures.py

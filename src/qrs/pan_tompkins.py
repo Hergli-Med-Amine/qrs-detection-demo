@@ -173,15 +173,21 @@ def select_beats(
     filtered_levels: Levels,
     fs: int,
     params: Params = DEFAULT_PARAMS,
-) -> list[Candidate]:
-    """Decide which candidates are QRS complexes, with adaptive thresholds and search-back."""
+) -> tuple[list[Candidate], list[float]]:
+    """Decide which candidates are QRS complexes, with adaptive thresholds and search-back.
+
+    Also return the first threshold of the integrated signal at each candidate, for the figures.
+    """
     beats: list[Candidate] = []
+    thresholds: list[float] = []
     rejected: list[Candidate] = []  # candidates since the last beat, kept for search-back
     rhythm = Rhythm(params)
 
+    def rhythm_ratio() -> float:
+        return 1 if rhythm.is_regular else params.irregular_threshold_ratio
+
     def exceeds_thresholds(candidate: Candidate, ratio: float) -> bool:
-        if not rhythm.is_regular:
-            ratio *= params.irregular_threshold_ratio
+        ratio *= rhythm_ratio()
         return candidate.integrated_peak > ratio * integrated_levels.threshold(
             params
         ) and candidate.filtered_peak > ratio * filtered_levels.threshold(params)
@@ -214,6 +220,7 @@ def select_beats(
             accept(found, params.search_back_peak_weight)
             rejected = [c for c in rejected if c.position > found.position]
 
+        thresholds.append(rhythm_ratio() * integrated_levels.threshold(params))
         if exceeds_thresholds(candidate, ratio=1) and not is_t_wave(candidate):
             accept(candidate, params.peak_weight)
             rejected = []
@@ -222,20 +229,37 @@ def select_beats(
             filtered_levels.add_noise_peak(candidate.filtered_peak, params.peak_weight)
             rejected.append(candidate)
 
-    return beats
+    return beats, thresholds
 
 
-def detect(ecg: Signal, fs: int, params: Params = DEFAULT_PARAMS) -> NDArray[np.int64]:
-    """Return the sample index of each R-peak."""
+@dataclass(frozen=True)
+class Analysis:
+    """The detected beats, with the intermediate results that explain them."""
+
+    integrated: Signal
+    candidates: list[Candidate]
+    thresholds: list[float]  # threshold of the integrated signal at each candidate
+    beats: list[Candidate]
+
+
+def analyse(ecg: Signal, fs: int, params: Params = DEFAULT_PARAMS) -> Analysis:
+    """Run all stages of the detector."""
     filtered = bandpass(ecg, fs, params)
     slope = derivative(filtered, fs)
     integrated = integrate(square(slope), fs, params)
+    candidates = find_candidates(integrated, filtered, slope, fs, params)
 
-    beats = select_beats(
-        find_candidates(integrated, filtered, slope, fs, params),
+    beats, thresholds = select_beats(
+        candidates,
         integrated_levels=learn_levels(integrated, fs, params),
         filtered_levels=learn_levels(np.abs(filtered), fs, params),
         fs=fs,
         params=params,
     )
+    return Analysis(integrated, candidates, thresholds, beats)
+
+
+def detect(ecg: Signal, fs: int, params: Params = DEFAULT_PARAMS) -> NDArray[np.int64]:
+    """Return the sample index of each R-peak."""
+    beats = analyse(ecg, fs, params).beats
     return np.array([beat.position for beat in beats], dtype=np.int64)

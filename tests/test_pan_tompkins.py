@@ -79,6 +79,14 @@ def test_search_back_finds_a_low_beat() -> None:
     assert len(pt.detect(ecg, FS, without_search_back)) == len(peaks) - 1
 
 
+def test_analyse_gives_one_threshold_per_candidate() -> None:
+    peaks = [FS * second for second in range(1, 30)]
+
+    analysis = pt.analyse(make_ecg(peaks, [1.0] * len(peaks), 30 * FS), FS)
+
+    assert len(analysis.thresholds) == len(analysis.candidates)
+
+
 def candidate(seconds: float, slope: float) -> pt.Candidate:
     return pt.Candidate(round(seconds * FS), integrated_peak=1, filtered_peak=1, slope=slope)
 
@@ -92,7 +100,7 @@ def candidate(seconds: float, slope: float) -> pt.Candidate:
     ],
 )
 def test_t_wave_rule(seconds: float, slope: float, expected_beats: int) -> None:
-    beats = pt.select_beats(
+    beats, _ = pt.select_beats(
         [candidate(1, slope=1), candidate(seconds, slope)],
         integrated_levels=pt.Levels(signal=1, noise=0),
         filtered_levels=pt.Levels(signal=1, noise=0),

@@ -29,5 +29,5 @@ run on the real records and were not changed after seeing the scores.
 
 With an irregular rhythm the paper halves both thresholds. If a P-wave is then accepted as a beat,
 the RR intervals look even more irregular, so the thresholds stay halved and more P-waves are
-accepted. Record 108 shows this. Changing the rule because of this record would be tuning on the
+accepted. Record 108 shows this ([failure analysis](../failure-analysis.md)). Changing the rule because of this record would be tuning on the
 test data, so it stays as the paper describes it.

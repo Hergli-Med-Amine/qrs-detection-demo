@@ -5,7 +5,8 @@ compared with NeuroKit2, both evaluated against the cardiologists' beat annotati
 
 **Status:** both detectors run on all 48 records. Results: [`results/summary.md`](results/summary.md)
 (overall) and [`results/metrics.csv`](results/metrics.csv) (per record). Published results to compare
-with: [`docs/reference-results.md`](docs/reference-results.md). The failure analysis is not written yet.
+with: [`docs/reference-results.md`](docs/reference-results.md). Failures:
+[`docs/failure-analysis.md`](docs/failure-analysis.md).
 
 ## How to run
 
@@ -32,10 +33,10 @@ This installs the dependencies, downloads the 48 records into `data/`, and regen
 - **Source:** PhysioNet's AWS copy, version 1.0.0, with checksums
   ([ADR 1](docs/adr/0001-data-source.md)).
 
-The first 10 seconds of record 100, with the annotations on the R-peaks (N = normal beat,
-A = atrial premature beat):
+The first 10 seconds of record 100, with the annotations (N = normal beat, A = atrial premature
+beat) and the result of each detector:
 
-![10 s of record 100 with its annotations](figures/record_100_annotations.png)
+![10 s of record 100](figures/clean.png)
 
 ## Evaluation protocol
 

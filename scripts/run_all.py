@@ -7,13 +7,13 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from qrs import neurokit_ref
+from qrs import neurokit_ref, pan_tompkins
 from qrs.data import PACED_RECORDS, RECORD_NAMES, Record, load_record
 from qrs.evaluate import Metrics, combine, compute_metrics, heart_rate_error, match_beats
 
 RESULTS_DIR = Path("results")
 
-DETECTORS = {"NeuroKit2": neurokit_ref.detect}
+DETECTORS = {"Pan-Tompkins (mine)": pan_tompkins.detect, "NeuroKit2": neurokit_ref.detect}
 
 LIBRARIES = ["numpy", "scipy", "wfdb", "neurokit2"]
 

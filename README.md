@@ -3,8 +3,9 @@
 QRS detection on the MIT-BIH Arrhythmia Database: my own Pan-Tompkins (1985) implementation
 compared with NeuroKit2, both evaluated against the cardiologists' beat annotations.
 
-**Status:** the data loader and the evaluation are done. The detectors are not written yet, so there
-are no results to report.
+**Status:** the data loader, the evaluation and the NeuroKit2 reference are done. My Pan-Tompkins
+detector is not written yet. Current results: [`results/summary.md`](results/summary.md) (overall)
+and [`results/metrics.csv`](results/metrics.csv) (per record).
 
 ## How to run
 
@@ -14,7 +15,8 @@ Install [uv](https://docs.astral.sh/uv/), then:
 make all
 ```
 
-This installs the dependencies, downloads the data into `data/` and regenerates `figures/`.
+This installs the dependencies, downloads the 48 records into `data/`, and regenerates
+`results/` and `figures/`.
 `make lint`, `make typecheck` and `make test` run the checks.
 
 ## Data and annotation handling

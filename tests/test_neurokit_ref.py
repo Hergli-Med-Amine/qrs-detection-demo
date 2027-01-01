@@ -1,22 +1,17 @@
 import numpy as np
 import pytest
+from synthetic import FS, make_ecg
 
 from qrs import neurokit_ref
 from qrs.data import load_record
 from qrs.evaluate import compute_metrics, match_beats
 
-FS = 360
-
 
 def test_finds_the_peaks_of_a_synthetic_ecg() -> None:
-    # One narrow spike per second (20 ms wide, like a QRS) plus a little noise.
-    peaks = np.arange(1, 30) * FS
-    samples = np.arange(30 * FS)
-    signal = np.random.default_rng(seed=0).normal(scale=0.01, size=len(samples))
-    for peak in peaks:
-        signal += np.exp(-0.5 * ((samples - peak) / (0.010 * FS)) ** 2)
+    peaks = [FS * second for second in range(1, 30)]
+    signal = make_ecg(peaks, [1.0] * len(peaks), 30 * FS)
 
-    metrics = compute_metrics(match_beats(peaks, neurokit_ref.detect(signal, FS), FS))
+    metrics = compute_metrics(match_beats(np.array(peaks), neurokit_ref.detect(signal, FS), FS))
 
     assert (metrics.tp, metrics.fp, metrics.fn) == (len(peaks), 0, 0)
 

@@ -3,9 +3,9 @@
 QRS detection on the MIT-BIH Arrhythmia Database: my own Pan-Tompkins (1985) implementation
 compared with NeuroKit2, both evaluated against the cardiologists' beat annotations.
 
-**Status:** the data loader, the evaluation and the NeuroKit2 reference are done. My Pan-Tompkins
-detector is not written yet. Current results: [`results/summary.md`](results/summary.md) (overall)
-and [`results/metrics.csv`](results/metrics.csv) (per record).
+**Status:** both detectors run on all 48 records. Results: [`results/summary.md`](results/summary.md)
+(overall) and [`results/metrics.csv`](results/metrics.csv) (per record). Published results to compare
+with: [`docs/reference-results.md`](docs/reference-results.md). The failure analysis is not written yet.
 
 ## How to run
 
@@ -50,3 +50,19 @@ A = atrial premature beat):
   detections there count as false positives.
 
 The reasons are in [ADR 4](docs/adr/0004-evaluation-protocol.md).
+
+## Method
+
+My detector ([`pan_tompkins.py`](src/qrs/pan_tompkins.py)) follows the stages of the 1985 paper:
+
+1. **Band-pass, 5-15 Hz:** keep the QRS, reduce baseline wander, T-waves and noise.
+2. **Derivative:** measure the slope, which is steep in a QRS.
+3. **Squaring:** make everything positive and emphasise steep slopes.
+4. **Moving average, 150 ms:** turn each QRS into one bump.
+5. **Adaptive thresholds:** accept a peak only if it is high enough in both the integrated and the
+   band-passed signal. The thresholds follow the recent signal and noise peaks.
+6. **Search-back:** if no beat is found for 1.66 times the average interval, look again with half the
+   threshold.
+7. **T-wave check:** a peak within 360 ms of a beat, with less than half its slope, is a T-wave.
+
+Differences from the paper are in [ADR 6](docs/adr/0006-pan-tompkins-adaptation.md).

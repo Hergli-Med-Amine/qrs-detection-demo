@@ -1,0 +1,36 @@
+# qrs-detection-demo
+
+QRS detection on the MIT-BIH Arrhythmia Database: my own Pan-Tompkins (1985) implementation
+compared with NeuroKit2, both evaluated against the cardiologists' beat annotations.
+
+**Status:** the data loader is done. The detectors and the evaluation are not written yet, so there
+are no results to report.
+
+## How to run
+
+Install [uv](https://docs.astral.sh/uv/), then:
+
+```bash
+make all
+```
+
+This installs the dependencies, downloads the data into `data/` and regenerates `figures/`.
+`make lint`, `make typecheck` and `make test` run the checks.
+
+## Data and annotation handling
+
+- **Database:** [MIT-BIH Arrhythmia Database 1.0.0](https://physionet.org/content/mitdb/1.0.0/),
+  48 two-channel ambulatory ECG recordings of about half an hour each, sampled at 360 Hz, with beat
+  annotations reviewed by experts.
+- **Lead:** MLII, found by name. Records 102 and 104 have no MLII, so V5 is used
+  ([ADR 2](docs/adr/0002-lead-selection.md)).
+- **Beats:** only annotations that mark a beat are kept. The list is `BEAT_SYMBOLS` in
+  [`data.py`](src/qrs/data.py). Rhythm changes, noise markers and ventricular flutter waves (`!`)
+  are dropped ([ADR 3](docs/adr/0003-beat-annotations.md)).
+- **Source:** PhysioNet's AWS copy, version 1.0.0, with checksums
+  ([ADR 1](docs/adr/0001-data-source.md)).
+
+The first 10 seconds of record 100, with the annotations on the R-peaks (N = normal beat,
+A = atrial premature beat):
+
+![10 s of record 100 with its annotations](figures/record_100_annotations.png)
